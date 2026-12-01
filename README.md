@@ -71,11 +71,14 @@ The agent builds every payment in these four steps. The order is fulfilled by wh
 | Common mistake | What the skill does instead |
 |---|---|
 | Amount sent in rupees or taken from the browser | Prices come from the server, as integer paise (₹299 is `29900`) |
-| Checkout response trusted as proof of payment | The signature is verified on the server before any success message |
+| Checkout response trusted as proof of payment | The signature is verified on the server, then the payment is fetched and must be `captured` for that order and amount |
 | Webhook checked against re-stringified JSON | The raw body is verified with the webhook secret in constant time |
 | Verify call and webhook both fulfil the order | One conditional database update lets fulfilment run only once |
 | Payments never captured | Auto-capture is set up, since Razorpay refunds uncaptured payments after 3 days |
 | Duplicate or late webhooks change the order | Events are deduplicated on `x-razorpay-event-id` and a late event never undoes a paid order |
+| A webhook fails after its id is saved, so the retry is skipped | The event id and its effects are saved in one transaction, so a failure rolls back and the retry runs |
+| A late event turns a refunded order back into paid | Every status change is conditional; only `created` or `failed` orders can become paid |
+| Payment routes open to anyone | Samples check the signed in user, validate input and note where rate limiting goes |
 | A failed payment closes the order, then the bank confirms it | Orders stay open for late authorisation and a reconciliation job catches missed webhooks |
 | A timeout is retried and the customer is refunded twice | The current state is fetched before any retry |
 | The agent refunds or captures on its own | Every action that moves money needs the user's explicit yes |
@@ -134,6 +137,15 @@ The agent reads `SKILL.md` first and opens a reference file only when the task n
 | Money movement | Route splits, RazorpayX payouts, settlements and reconciliation |
 | Reliability | Signatures, webhooks, late payments, disputes, error recovery |
 | Platforms | Node, Python, PHP, Java, Go, Ruby, .NET, Rust, Android, iOS, React Native, Flutter |
+
+## How it is verified
+
+- Every Razorpay fact links back to Razorpay's documentation or the official SDK source. Where the two disagree, the skill follows the docs and says so.
+- The Next.js routes (typechecked) and the Express sample are run against these cases: a captured payment, an authorized one (answered as processing), another user's order, a bad signature, a payment for a different order or amount, a handler error followed by a retry, a duplicate event, a late event on a refunded order and a late authorisation after a failure.
+- Signature checks are tested against the Node SDK's own helper. The Rust sample is compiled and tested.
+- CI checks the skill format and the plugin manifest on every push.
+
+The samples show the payment logic. Connect them to your own sign in, database, queue and rate limiter before production. Test in test mode first.
 
 ## Contributing
 

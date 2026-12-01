@@ -19,6 +19,8 @@ Official SDKs: Node `razorpay`, Python `razorpay`, PHP `razorpay/razorpay`, Java
 
 Take `order_id`, `subscription_id` and `payment_link_id` from **your database**, not from the browser. Every SDK helper below reads them from a field named after the Razorpay response (for example `razorpay_order_id`), so put your stored value in that field.
 
+**A valid signature is step one, not proof of payment.** After it passes, fetch the payment (`GET /v1/payments/{id}` or the SDK's fetch call) and mark the order paid only if its `status` is `captured`, its `order_id` is yours and its `amount` matches. If it is `authorized`, answer "processing" and let the webhook finish. The Express sample shows the full flow; the other languages show only the signature step.
+
 ## Reading the raw webhook body
 
 | Stack | Raw body | Signature header |
@@ -91,37 +93,61 @@ app.post("/api/razorpay/webhook", express.raw({ type: "application/json" }), asy
     return res.status(400).send("invalid signature");
   }
   const eventId = req.get("x-razorpay-event-id");
+  if (!eventId) return res.status(400).send("missing event id");
   const event = JSON.parse(raw);
-  // Record eventId; if it was already recorded, return 200 and stop.
-  // Then handle event.event ("order.paid", "payment.failed" and so on).
+  try {
+    // One transaction: store the event id and apply its effects together.
+    // If anything throws, it rolls back and the 500 makes Razorpay retry.
+    await withTransaction(async (tx) => {
+      if (!(await tx.recordWebhookEvent(eventId))) return; // already processed
+      await applyEvent(tx, event); // order.paid, payment.captured, payment.failed, refund.processed
+    });
+  } catch (err) {
+    return res.status(500).send("retry later");
+  }
   res.sendStatus(200);
 });
 
 app.use(express.json());
 
-app.post("/api/razorpay/order", async (req, res) => {
-  const pricePaise = await getPricePaise(req.body.productId); // from your database
+app.post("/api/razorpay/order", requireUser, rateLimit, async (req, res) => {
+  const { productId } = req.body ?? {};
+  if (typeof productId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(productId)) return res.status(400).json({ error: "invalid productId" });
+  const pricePaise = await getPricePaise(productId); // from your database
+  if (!pricePaise) return res.status(404).json({ error: "unknown product" });
   const order = await razorpay.orders.create({
     amount: pricePaise,
     currency: "INR",
     receipt: `rcpt_${Date.now()}`,
   });
-  await saveOrder(order.id, req.body.productId, pricePaise);
+  await saveOrder(order.id, req.user.id, productId, pricePaise);
   res.json({ orderId: order.id, amount: order.amount, keyId: process.env.RAZORPAY_KEY_ID });
 });
 
-app.post("/api/razorpay/verify", async (req, res) => {
-  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+app.post("/api/razorpay/verify", requireUser, rateLimit, async (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body ?? {};
+  if (typeof razorpay_payment_id !== "string" || typeof razorpay_signature !== "string") return res.status(400).json({ status: "error" });
   const order = await findOrder(razorpay_order_id); // must exist in your database
-  if (!order) return res.status(404).json({ ok: false });
+  if (!order || order.userId !== req.user.id) return res.status(404).json({ status: "error" });
+
+  // 1. The response came from Razorpay.
   const expected = hmac(`${order.id}|${razorpay_payment_id}`, process.env.RAZORPAY_KEY_SECRET);
-  if (!safeEqual(expected, razorpay_signature || "")) return res.status(400).json({ ok: false });
-  await markPaid(order.id, razorpay_payment_id); // conditional update, runs fulfilment once
-  res.json({ ok: true });
+  if (!safeEqual(expected, razorpay_signature)) return res.status(400).json({ status: "error" });
+
+  // 2. The money is captured, for this order and amount. A valid signature alone is not enough.
+  const payment = await razorpay.payments.fetch(razorpay_payment_id);
+  if (payment.order_id !== order.id || Number(payment.amount) !== order.amount) return res.status(400).json({ status: "error" });
+  if (payment.status !== "captured") return res.status(202).json({ status: "processing" }); // the webhook finishes it
+
+  // 3. Conditional update plus a fulfilment job, in one transaction.
+  await withTransaction(async (tx) => {
+    if (await tx.markPaid(order.id, payment.id, order.amount)) await tx.enqueueFulfilment(order.id);
+  });
+  res.json({ status: "paid" });
 });
 ```
 
-`getPricePaise`, `saveOrder`, `findOrder` and `markPaid` are your own data functions. [nextjs-app-router.md](nextjs-app-router.md) shows how `markPaid` stays idempotent.
+`requireUser`, `rateLimit`, `getPricePaise`, `saveOrder`, `findOrder`, `withTransaction` and `applyEvent` are your own functions. [nextjs-app-router.md](nextjs-app-router.md) defines the transaction contract (`recordWebhookEvent`, conditional `markPaid`, `enqueueFulfilment`) and the event handling; the same design applies in every language below.
 
 ## Python
 
@@ -165,7 +191,7 @@ def razorpay_webhook(request):
     except SignatureVerificationError:
         return HttpResponse(status=400)
     event_id = request.headers.get("X-Razorpay-Event-Id")
-    # record event_id, skip duplicates, handle the event
+    # in one DB transaction: insert event_id (skip if present) and apply the event; on error roll back and return 500
     return HttpResponse(status=200)
 ```
 
@@ -225,7 +251,7 @@ public ResponseEntity<String> webhook(@RequestBody String payload,
     if (!Utils.verifyWebhookSignature(payload, signature, webhookSecret)) {
         return ResponseEntity.badRequest().body("invalid signature");
     }
-    // record the event id, skip duplicates, handle the event
+    // in one DB transaction: insert the event id (skip if present) and apply the event; on error return 500
     return ResponseEntity.ok("ok");
 }
 ```
@@ -257,7 +283,7 @@ func webhook(w http.ResponseWriter, r *http.Request) {
         http.Error(w, "invalid signature", http.StatusBadRequest)
         return
     }
-    // record r.Header.Get("X-Razorpay-Event-Id"), skip duplicates, handle the event
+    // in one DB transaction: insert X-Razorpay-Event-Id (skip if present) and apply the event; on error return 500
     w.WriteHeader(http.StatusOK)
 }
 ```
@@ -356,7 +382,8 @@ async fn razorpay_webhook(headers: HeaderMap, body: Bytes) -> StatusCode {
     if !is_valid_signature(&body, signature, &secret) {
         return StatusCode::BAD_REQUEST;
     }
-    // record headers["x-razorpay-event-id"], skip duplicates, then parse with serde_json::from_slice(&body)
+    // in one DB transaction: insert x-razorpay-event-id (skip if present) and apply the event
+    // parsed with serde_json::from_slice(&body); on error roll back and return 500
     StatusCode::OK
 }
 ```

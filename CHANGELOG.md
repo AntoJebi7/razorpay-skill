@@ -2,6 +2,22 @@
 
 All notable changes to this skill are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.3.1 (2026-12-01)
+
+Fixes from a security review of the samples.
+
+### Fixed
+
+- The verify routes no longer mark an order paid on a valid signature alone. They fetch the payment and require `captured` with a matching order and amount; an authorized payment returns `processing`.
+- Webhooks store the event id in the same transaction as the event's effects. A processing error rolls back and returns 500, so Razorpay's retry is not skipped.
+- Status changes are conditional on the current state. A refunded order can no longer become paid. A failed order can still become paid after a late authorisation.
+- Order and verify routes check the signed in user, validate input and mark where rate limiting goes. Fulfilment runs from an outbox job.
+- The MCP setup pins `mcp-remote@0.17.2` and `razorpay/mcp:v1.3.0`, recommends the local read only server and warns that the remote server exposes write tools.
+
+### Added
+
+- A "How it is verified" section in the README, new test cases and debugging rows.
+
 ## 1.3.0 (2026-12-01)
 
 The skill now covers every Razorpay payment and payout product a typical app needs.

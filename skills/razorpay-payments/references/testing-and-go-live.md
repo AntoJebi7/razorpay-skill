@@ -15,6 +15,8 @@ Razorpay needs a public HTTPS URL; it cannot reach `localhost`.
 - Another reliable option is a preview deployment (for example on Vercel) with test keys and a test-mode webhook.
 - Set up the webhook while the Dashboard is in **Test** mode so it receives test events. Razorpay's docs give a default OTP of `754081` for adding, editing or deleting webhooks in test mode.
 - Test the duplicate path: replaying the same event (same `x-razorpay-event-id`) must not fulfil twice.
+- Test the failure path: make the handler throw after the event id insert. It must return 5xx, store nothing and succeed when Razorpay retries.
+- Test the state rules: an `order.paid` event for an order already refunded must leave it refunded. An `authorized` payment must not be marked paid by the verify route.
 
 ## Go-live checklist
 
@@ -38,4 +40,6 @@ Razorpay needs a public HTTPS URL; it cannot reach `localhost`.
 | Payment refunded and order never paid | Payment was made without an `order_id` |
 | Customer charged ₹2.99 instead of ₹299 | Amount sent in rupees instead of paise |
 | Order fulfilled twice | No idempotency. Both the verify call and the webhook fulfilled the order. A duplicate webhook can cause the same |
+| Paid order never fulfilled after a server error | The event id was stored before processing, so Razorpay's retry was skipped as a duplicate. Store it in the same transaction |
+| Refunded order shows as paid again | The paid update is not conditional on the current state. Allow it only from `created` or `failed` |
 | Webhook stopped arriving | It was disabled after 24 hours of failed deliveries. Fix the handler, then re-enable it in the Dashboard |

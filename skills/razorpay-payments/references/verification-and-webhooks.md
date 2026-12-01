@@ -50,7 +50,7 @@ If you changed the webhook secret, events signed with the old secret will fail. 
 
 From Razorpay's webhook documentation:
 
-- **At least once.** The same event can arrive more than once. Each event has a unique `x-razorpay-event-id` header. Store it with a unique index and skip repeats.
+- **At least once.** The same event can arrive more than once. Each event has a unique `x-razorpay-event-id` header. Store it with a unique index **in the same database transaction as the event's effects**. If processing fails, the transaction rolls back, the id is not stored, you return 5xx and Razorpay's retry runs it again. Storing the id first and processing after can lose a payment: the retry would be skipped as a duplicate.
 - **Out of order.** Events may not arrive in the order they happened. Never let a late event undo a newer state: for example, do not mark a paid order as failed because a `payment.failed` event from an earlier attempt arrived afterwards.
 - **2xx means delivered.** Any non-2xx response is a failure. Failed deliveries are retried with exponential backoff for 24 hours from event creation. If they keep failing for 24 hours, the webhook is disabled and an alert email is sent. Fix the bug, then re-enable it in the Dashboard.
 - **TLS 1.2 or newer** is required in production.
@@ -85,12 +85,15 @@ The entity objects hold the full payment, order or refund. Read ids from there.
 
 ## 6. Fulfil exactly once
 
-Both the verify call and the webhook can arrive, in any order, more than once. Use one conditional update as the gate:
+Both the verify call and the webhook can arrive, in any order, more than once. Use one conditional update as the gate, allowed only from the states that may become paid:
 
 ```sql
-UPDATE orders SET status = 'paid', payment_id = $2
-WHERE id = $1 AND status <> 'paid'
+UPDATE orders SET status = 'paid', payment_id = $2, paid_at = now()
+WHERE id = $1 AND amount = $3 AND status IN ('created', 'failed')
 RETURNING id;
 ```
 
-Only the call that gets a row back runs fulfilment (email, access, stock). Everyone else does nothing.
+- `failed` is included because a bank can authorize a payment late. `refunded` is not, so a late event never turns a refunded order back into a paid one.
+- Every other transition is conditional too: `created` to `failed` only from `created`; `paid` to `refunded` only from `paid` or `partially_refunded`.
+- Only the call that gets a row back queues fulfilment, by inserting a job in the same transaction (an outbox). A worker sends the email or grants access and retries on failure, so fulfilment must be safe to run twice.
+- Before marking paid from the verify call, fetch the payment and require `status: "captured"`. Webhook events `order.paid` and `payment.captured` already mean captured.

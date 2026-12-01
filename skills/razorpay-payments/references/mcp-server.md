@@ -12,7 +12,49 @@ This skill and the MCP server do different jobs:
 
 Use them together when debugging: the skill says what should have happened, the MCP server shows what did happen (for example `fetch_order_payments` for an order a customer says they paid).
 
-## Remote server (hosted by Razorpay)
+## Pick the safe setup first
+
+| | Local server, read only | Remote server |
+|---|---|---|
+| Can be limited to read tools | Yes (`READ_ONLY=true`, `TOOLSETS`) | **No.** It exposes `capture_payment`, `initiate_payment`, `send_payment_link`, `revoke_token` and other write tools |
+| Version pinned | Yes, by image tag | The server is Razorpay's; pin the `mcp-remote` client |
+| Recommended for | Day to day support, debugging, reconciliation | Test mode experiments only |
+
+Start with the **local server in read only mode with test keys** (`rzp_test_`). Give an agent live keys only for a specific task the user asked for. Prefer a read only setup even then.
+
+## Local server (Docker, recommended)
+
+```json
+{
+  "mcpServers": {
+    "razorpay": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "-e", "RAZORPAY_KEY_ID", "-e", "RAZORPAY_KEY_SECRET", "-e", "READ_ONLY", "razorpay/mcp:v1.3.0"],
+      "env": {
+        "RAZORPAY_KEY_ID": "${RAZORPAY_KEY_ID}",
+        "RAZORPAY_KEY_SECRET": "${RAZORPAY_KEY_SECRET}",
+        "READ_ONLY": "true"
+      }
+    }
+  }
+}
+```
+
+- `razorpay/mcp:v1.3.0` is the latest release at the time of writing (2026-11-13). Pin a tag you have reviewed; do not run an untagged `latest` image. Check https://github.com/razorpay/razorpay-mcp-server/releases before upgrading.
+- Keep `READ_ONLY=true` unless the user needs a write tool for a specific task. Then also set `TOOLSETS` to the smallest set that covers it. Switch back afterwards.
+
+Settings from the README:
+
+| Setting | Effect |
+|---|---|
+| `READ_ONLY=true` (`--read-only`) | Only read tools are exposed. Start here |
+| `TOOLSETS` (`--toolsets`) | Comma separated list of toolsets to enable (default `all`) |
+| `RAZORPAY_REGION` (`--region`) | `IN`, `SG`, `MY` or `US`. Detected from the key when possible; Malaysian accounts must set `MY` |
+| `LOG_FILE` | Path for server logs |
+
+## Remote server (hosted by Razorpay, test mode only)
+
+The remote server **cannot be made read only**: every tool it offers, including the write tools below, is available to the agent. Use it with test keys only.
 
 Endpoint: `https://mcp.razorpay.com/mcp`. It authenticates with a **merchant token**, which is your key id and key secret joined by a colon and base64 encoded:
 
@@ -35,7 +77,7 @@ The official configs connect through `mcp-remote`. For Claude Code, put this in 
   "mcpServers": {
     "razorpay": {
       "command": "npx",
-      "args": ["mcp-remote", "https://mcp.razorpay.com/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "args": ["-y", "mcp-remote@0.17.2", "https://mcp.razorpay.com/mcp", "--header", "Authorization:${AUTH_HEADER}"],
       "env": { "AUTH_HEADER": "Basic ${RAZORPAY_MCP_TOKEN}" }
     }
   }
@@ -44,36 +86,8 @@ The official configs connect through `mcp-remote`. For Claude Code, put this in 
 
 The same `mcpServers` block works in Cursor (`.cursor/mcp.json`) and Claude Desktop (`claude_desktop_config.json`). Requires Node.js for `npx`.
 
-## Local server (Docker)
-
-Run it locally to get every tool (including the ones the remote server leaves out) and to restrict what the agent can do:
-
-```json
-{
-  "mcpServers": {
-    "razorpay": {
-      "command": "docker",
-      "args": ["run", "--rm", "-i", "-e", "RAZORPAY_KEY_ID", "-e", "RAZORPAY_KEY_SECRET", "-e", "READ_ONLY", "razorpay/mcp"],
-      "env": {
-        "RAZORPAY_KEY_ID": "${RAZORPAY_KEY_ID}",
-        "RAZORPAY_KEY_SECRET": "${RAZORPAY_KEY_SECRET}",
-        "READ_ONLY": "true"
-      }
-    }
-  }
-}
-```
-
-Settings from the README:
-
-| Setting | Effect |
-|---|---|
-| `READ_ONLY=true` (`--read-only`) | Only read tools are exposed. Start here |
-| `TOOLSETS` (`--toolsets`) | Comma separated list of toolsets to enable (default `all`) |
-| `RAZORPAY_REGION` (`--region`) | `IN`, `SG`, `MY` or `US`. Detected from the key when possible; Malaysian accounts must set `MY` |
-| `LOG_FILE` | Path for server logs |
-
-Pin a version with `razorpay/mcp:<tag>` instead of the latest image.
+- `mcp-remote@0.17.2` pins the client package (latest at the time of writing). Razorpay's README runs plain `npx mcp-remote`, which downloads whatever version is newest on every start. Review a new version before changing the pin.
+- The merchant token is your full key pair. Anyone who reads the config or the environment can use it.
 
 ## Tools that move money or contact customers
 
@@ -93,9 +107,9 @@ Read tools (`fetch_payment`, `fetch_order`, `fetch_order_payments`, `fetch_all_r
 ## Rules for agents using the MCP server
 
 1. **Confirm before every tool in the table above.** Show the user the tool, the mode (test or live), the ids and the amount in rupees, then wait for an explicit yes. A yes for one refund does not cover the next one.
-2. **Use test keys** (`rzp_test_`) while building. Switch to live keys only when the user asks.
+2. **Use test keys** (`rzp_test_`) while building. Switch to live keys only when the user asks. Even then, use the local server in read only mode unless a write is the task.
 3. **Investigate before acting.** Fetch the payment or order and read its current status before capturing or refunding. A payment that looks failed may have been authorized late.
 4. **Never paste keys or the merchant token into chat, code or commits.** Use environment variables.
-5. **Prefer read only mode** for day to day support and reconciliation work.
+5. **Default to read only.** Turn write tools on for one task, then turn them off again.
 
 Tool names and remote support are from the server's README (checked 2026-12-01). Check the README for the current list before relying on a tool.

@@ -75,12 +75,16 @@ for (const order of pending) {
   if (rzpOrder.status === "paid") {
     const { items } = await razorpay.orders.fetchPayments(order.razorpayOrderId);
     const captured = items.find((p) => p.status === "captured");
-    if (captured) await markPaid(order.razorpayOrderId, captured.id); // same idempotent path as the webhook
+    if (captured) {
+      await withTransaction(async (tx) => { // same transaction contract as the webhook
+        if (await tx.markPaid(order.razorpayOrderId, captured.id, order.amount)) await tx.enqueueFulfilment(order.razorpayOrderId);
+      });
+    }
   }
 }
 ```
 
-- Use the same idempotent `markPaid` as the verify route and the webhook, so the three paths never fulfil twice.
+- Use the same conditional `markPaid` and fulfilment queue as the verify route and the webhook, so the three paths never fulfil twice.
 - A 4 day window covers the 3 day late authorisation period.
 - Keep it gentle: page through results and stop on rate limit errors instead of hammering the API.
 - After fixing a broken webhook handler, re-enable the webhook in the Dashboard. Do not count on the missed events arriving later: run the reconciliation job over the whole outage.
