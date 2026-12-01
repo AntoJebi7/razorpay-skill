@@ -1,0 +1,15 @@
+{
+  "name": "antojebi7-razorpay",
+  "description": "Unofficial Razorpay payments skill for Claude Code by AntoJebi7.",
+  "owner": {
+    "name": "AntoJebi7",
+    "url": "https://github.com/AntoJebi7"
+  },
+  "plugins": [
+    {
+      "name": "razorpay-skill",
+      "source": "./",
+      "description": "Razorpay payments in Next.js and Node.js: orders, Checkout, signature verification, webhooks, capture and refunds."
+    }
+  ]
+}

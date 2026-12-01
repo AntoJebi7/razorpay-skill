@@ -1,0 +1,15 @@
+# Dependencies and builds
+node_modules/
+
+# Secrets
+.env
+.env.*
+
+# Packaged skills
+*.zip
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
