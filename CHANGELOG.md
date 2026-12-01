@@ -2,6 +2,12 @@
 
 All notable changes to this skill are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.3.3 (2026-12-01)
+
+### Fixed
+
+- Java, Go, .NET and Rust samples now fetch the payment and require `captured` for the stored order and amount after the signature check, like every other language.
+
 ## 1.3.2 (2026-12-01)
 
 Applies the 1.3.1 payment rules to every other product guide.

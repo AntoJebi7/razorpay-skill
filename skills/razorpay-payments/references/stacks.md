@@ -19,7 +19,7 @@ Official SDKs: Node `razorpay`, Python `razorpay`, PHP `razorpay/razorpay`, Java
 
 Take `order_id`, `subscription_id` and `payment_link_id` from **your database**, not from the browser. Every SDK helper below reads them from a field named after the Razorpay response (for example `razorpay_order_id`), so put your stored value in that field.
 
-**A valid signature is step one, not proof of payment.** After it passes, fetch the payment (`GET /v1/payments/{id}` or the SDK's fetch call) and mark the order paid only if its `status` is `captured`, its `order_id` is yours and its `amount` matches. If it is `authorized`, answer "processing" and let the webhook finish. The Express sample shows the full flow. Python, PHP and Ruby show the capture check; add the same fetch in the other languages.
+**A valid signature is step one, not proof of payment.** After it passes, fetch the payment (`GET /v1/payments/{id}` or the SDK's fetch call) and mark the order paid only if its `status` is `captured`, its `order_id` is yours and its `amount` matches. If it is `authorized`, answer "processing" and let the webhook finish. The Express sample shows the full flow. Every language below shows the capture check after the signature check.
 
 ## Reading the raw webhook body
 
@@ -253,6 +253,14 @@ attrs.put("razorpay_order_id", storedOrderId);
 attrs.put("razorpay_payment_id", paymentId);
 attrs.put("razorpay_signature", signature);
 boolean valid = Utils.verifyPaymentSignature(attrs, keySecret);
+// if (!valid): reject, do not fulfil
+
+Payment payment = razorpay.payments.fetch(paymentId);
+Number amount = payment.get("amount");
+boolean paid = "captured".equals(payment.get("status"))
+        && storedOrderId.equals(payment.get("order_id"))
+        && amount != null && amount.longValue() == storedAmount;
+// if (!paid): not paid yet (answer "processing") or not this order; do not mark paid
 
 @PostMapping("/api/razorpay/webhook")
 public ResponseEntity<String> webhook(@RequestBody String payload,
@@ -285,6 +293,14 @@ params := map[string]interface{}{
     "razorpay_payment_id": paymentID,
 }
 valid := utils.VerifyPaymentSignature(params, signature, keySecret)
+// if !valid: reject, do not fulfil
+
+payment, err := client.Payment.Fetch(paymentID, nil, nil)
+status, _ := payment["status"].(string)
+orderID, _ := payment["order_id"].(string)
+amount, _ := payment["amount"].(float64) // JSON numbers decode as float64
+paid := err == nil && status == "captured" && orderID == storedOrderID && int64(amount) == storedAmount
+// if !paid: not paid yet (answer "processing") or not this order; do not mark paid
 
 func webhook(w http.ResponseWriter, r *http.Request) {
     body, err := io.ReadAll(r.Body)
@@ -356,6 +372,16 @@ static bool IsValid(string message, string signature, string secret)
 // Webhook:  IsValid(rawBody, Request.Headers["X-Razorpay-Signature"], webhookSecret)
 ```
 
+After a valid Checkout signature, confirm the capture:
+
+```csharp
+Payment payment = client.Payment.Fetch(paymentId);
+bool paid = (string)payment["status"] == "captured"
+    && (string)payment["order_id"] == storedOrderId
+    && (long)payment["amount"] == storedAmount;
+// if (!paid): not paid yet (answer "processing") or not this order; do not mark paid
+```
+
 ## Rust
 
 Razorpay has no official Rust SDK. None is needed: call the REST API with basic auth and verify signatures with the `hmac`, `sha2` and `hex` crates. `verify_slice` compares in constant time.
@@ -413,6 +439,21 @@ let order: serde_json::Value = reqwest::Client::new()
     .error_for_status()?
     .json().await?;
 let order_id = order["id"].as_str().unwrap_or_default();
+```
+
+After a valid Checkout signature, fetch the payment the same way and confirm the capture:
+
+```rust
+let payment: serde_json::Value = reqwest::Client::new()
+    .get(format!("https://api.razorpay.com/v1/payments/{payment_id}"))
+    .basic_auth(&key_id, Some(&key_secret))
+    .send().await?
+    .error_for_status()?
+    .json().await?;
+let paid = payment["status"] == "captured"
+    && payment["order_id"] == stored_order_id
+    && payment["amount"].as_i64() == Some(stored_amount);
+// if !paid: not paid yet (answer "processing") or not this order; do not mark paid
 ```
 
 ## Frontend
