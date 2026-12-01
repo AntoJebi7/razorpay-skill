@@ -1,16 +1,16 @@
 ---
 name: razorpay-payments
-description: Integrates Razorpay payments into any web backend (Next.js, Node.js, Express, Python, PHP, Laravel, Java, Go, Ruby or .NET) with server-side orders, Standard Checkout, signature verification, webhooks, capture, refunds, Subscriptions and Payment Links. Use when the user mentions Razorpay, rzp_test or rzp_live keys, razorpay_signature or X-Razorpay-Signature. Use it when a web app needs to accept INR, UPI or card payments in India. Use it to review or debug a Razorpay integration, for example a webhook that fails signature checks, payments that are refunded on their own or paid orders that stay unpaid. Also use it to set up the official Razorpay MCP server safely.
+description: Integrates Razorpay payments into any web backend (Next.js, Node.js, Express, Python, PHP, Laravel, Java, Go, Ruby or .NET) with server-side orders, Standard Checkout, signature verification, webhooks, capture, refunds, Subscriptions, Payment Links, UPI QR codes and settlement reconciliation. Use when the user mentions Razorpay, rzp_test or rzp_live keys, razorpay_signature or X-Razorpay-Signature. Use it when a web app needs to accept INR, UPI or card payments in India. Use it to review or debug a Razorpay integration, for example a webhook that fails signature checks, payments that are refunded on their own or paid orders that stay unpaid. Also use it to set up the official Razorpay MCP server safely.
 license: MIT
 compatibility: Works with any backend language. Code samples cover Node.js 18+ (Next.js App Router and Express), Python, PHP, Java, Go, Ruby and .NET with Razorpay's official SDKs (Node package tested with 2.9.8).
 metadata:
   author: AntoJebi7
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Razorpay payments
 
-Unofficial guide, not affiliated with Razorpay. When something here disagrees with https://razorpay.com/docs, the official docs win.
+Community guide, checked against Razorpay's docs and official SDKs. When something here disagrees with https://razorpay.com/docs, the docs win.
 
 ## The flow (never skip a step)
 
@@ -34,6 +34,8 @@ Find the stack in use (package.json, requirements.txt, composer.json, pom.xml, g
 | Capture settings and refunds | [references/capture-and-refunds.md](references/capture-and-refunds.md) |
 | Recurring billing | [references/subscriptions.md](references/subscriptions.md) |
 | Invoices or payment requests without a checkout page | [references/payment-links.md](references/payment-links.md) |
+| UPI QR codes (counter or per order) | [references/qr-codes.md](references/qr-codes.md) |
+| Settlements, fees and daily reconciliation | [references/settlements-and-reconciliation.md](references/settlements-and-reconciliation.md) |
 | API errors, retries, late payments, missed webhooks, disputes | [references/errors-and-recovery.md](references/errors-and-recovery.md) |
 | Connecting the official Razorpay MCP server | [references/mcp-server.md](references/mcp-server.md) |
 | Test mode, local webhooks, go-live checklist | [references/testing-and-go-live.md](references/testing-and-go-live.md) |
@@ -64,7 +66,7 @@ NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx  # Next.js only
 8. **Capture every payment.** Authorized payments that are never captured are refunded automatically (default timeout 3 days). Turn on auto-capture in the Dashboard or capture through the API.
 9. **Keep the secret server side.** Only `key_id` and `order_id` go to the browser. Code that uses `key_secret` must never ship in a client bundle.
 10. **Store every id.** Save `order_id`, `payment_id`, status and amount in your database so you can reconcile, refund and answer support questions.
-11. **Confirm before moving money.** Before running anything that captures, refunds, cancels a subscription, accepts or contests a dispute or sends a payment request on a real account (through code, a script or the MCP server), show the user the action, the mode, the ids and the amount in rupees, then wait for an explicit yes.
+11. **Confirm before moving money.** Before running anything that captures, refunds, requests an instant settlement, cancels a subscription, accepts or contests a dispute or sends a payment request on a real account (through code, a script or the MCP server), show the user the action, the mode, the ids and the amount in rupees, then wait for an explicit yes.
 12. **Investigate before retrying.** After a timeout or a 5xx, fetch the order, payment or refund first and act only on what is missing. A `payment.failed` is not always final: banks can authorize a payment up to 3 days later.
 
 ## Review checklist (existing integrations)
@@ -83,7 +85,8 @@ Flag each item that fails, with file and line:
 - [ ] Test and live keys come from env vars, not code
 - [ ] Payment failures are shown to the user with a retry option; a failed payment does not close the order for good
 - [ ] Refund and capture actions cannot run twice from a double click or a retry
+- [ ] A daily job reconciles settled payments against the database and flags gaps
 
 ## Out of scope
 
-Route, Smart Collect, RazorpayX payouts, QR codes, settlements and mobile SDKs are not covered yet. For those, follow https://razorpay.com/docs directly. The signature and webhook rules above still apply.
+Route, Smart Collect, RazorpayX payouts and mobile SDKs are not covered yet. For those, follow https://razorpay.com/docs directly. The signature and webhook rules above still apply.

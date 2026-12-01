@@ -2,6 +2,20 @@
 
 All notable changes to this skill are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.2.0 (2026-12-01)
+
+### Added
+
+- UPI QR codes: single use and multiple use codes, the current expiry rules (2 minutes to 2 hours, single use only), QR webhooks and confirming payment from `qr_code.credited`.
+- Settlements and reconciliation: the settlement formula, T+2 timing, settlement states and UTRs, the recon report with a daily reconciliation job, fees per payment and instant settlements.
+- Two SDK traps: the Node recon method is `settlements.reports` (not `settlementRecon`) and its TypeScript type describes a single row while the API returns a collection.
+- Review checklist item for a daily reconciliation job.
+
+### Changed
+
+- Rule 11 also covers instant settlements.
+- New banner image with the supported agents and languages.
+
 ## 1.1.0 (2026-12-01)
 
 ### Added

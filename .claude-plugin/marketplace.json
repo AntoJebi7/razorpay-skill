@@ -1,6 +1,6 @@
 {
   "name": "antojebi7-razorpay",
-  "description": "Unofficial Razorpay payments skill for Claude Code by AntoJebi7.",
+  "description": "Razorpay payments skill for Claude Code by AntoJebi7.",
   "owner": {
     "name": "AntoJebi7",
     "url": "https://github.com/AntoJebi7"
@@ -9,7 +9,7 @@
     {
       "name": "razorpay-skill",
       "source": "./",
-      "description": "Razorpay payments in any backend: orders, Checkout, signature verification, webhooks, refunds, Subscriptions and Payment Links."
+      "description": "Razorpay payments in any backend: orders, Checkout, signature verification, webhooks, refunds, Subscriptions, Payment Links, QR codes and reconciliation."
     }
   ]
 }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="razorpay-skill: an Agent Skill for correct Razorpay payments in any backend" width="100%">
+  <img src="assets/banner.jpg" alt="razorpay-skill: correct Razorpay payments for any backend. Works with Claude, Codex and Cursor. Shows a sample checkout with a verified signature and a webhook that returned 200 OK." width="100%">
 </p>
 
 <p align="center">
@@ -25,10 +25,10 @@
   <a href="#contents"><b>Contents</b></a>
 </p>
 
-razorpay-skill is an [Agent Skill](https://agentskills.io) for Claude Code, Cursor, Codex and other coding agents. It gives the agent the payment flow, the rules and working code for Razorpay payments in any backend: Next.js, Express, Django, FastAPI, Laravel, Spring Boot, Go, Rails or ASP.NET. It covers one-time payments, Subscriptions and Payment Links. It also knows how to recover when webhooks go missing.
+razorpay-skill is an [Agent Skill](https://agentskills.io) for Claude Code, Cursor, Codex and other coding agents. It gives the agent the payment flow, the rules and working code for Razorpay payments in any backend: Next.js, Express, Django, FastAPI, Laravel, Spring Boot, Go, Rails or ASP.NET. It covers one-time payments, Subscriptions, Payment Links and UPI QR codes. It also shows the agent how to reconcile settlements with your orders and recover when webhooks go missing.
 
-> [!NOTE]
-> Unofficial. Not affiliated with, endorsed by or sponsored by Razorpay. Logos belong to their owners and appear here only to show compatibility. Where this skill and the [official docs](https://razorpay.com/docs) disagree, follow the official docs.
+> [!TIP]
+> Community built and checked line by line against Razorpay's [documentation](https://razorpay.com/docs) and the source of its official SDKs. If the two ever disagree, the docs win and an issue here is welcome.
 
 ## Install
 
@@ -87,6 +87,8 @@ Add Razorpay checkout to the course page of this Next.js app
 Accept Razorpay payments in my Django shop
 Set up monthly Razorpay subscriptions with a 7 day grace period
 Send a Razorpay payment link for each unpaid invoice
+Show a UPI QR code on the order page and confirm it from the webhook
+Write a daily job that reconciles Razorpay settlements with our orders
 Review my Razorpay integration for security issues
 My Razorpay webhook signature check always fails in Laravel
 Connect the Razorpay MCP server in read only mode
@@ -107,6 +109,8 @@ skills/razorpay-payments/
     ├── capture-and-refunds.md          capture settings, refunds, SDK errors
     ├── subscriptions.md                plans, states, retries, subscription webhooks
     ├── payment-links.md                links, callback signature, link webhooks
+    ├── qr-codes.md                     UPI QR codes, expiry rules, QR webhooks
+    ├── settlements-and-reconciliation.md  settlement timing, recon report, daily job
     ├── errors-and-recovery.md          error codes, late payments, reconciliation, disputes
     ├── mcp-server.md                   official Razorpay MCP server, safe setup
     └── testing-and-go-live.md          test mode, local webhooks, go-live checklist
@@ -117,9 +121,9 @@ The agent reads `SKILL.md` first and opens a reference file only when the task n
 | Covered | Not covered yet |
 |---|---|
 | One-time payments with Orders and Standard Checkout | Route and Smart Collect |
-| Subscriptions and Payment Links | RazorpayX payouts |
-| Signature checks and webhooks in seven languages | QR codes and settlements |
-| Capture, refunds, disputes and reconciliation | Mobile SDKs |
+| Subscriptions, Payment Links and UPI QR codes | RazorpayX payouts |
+| Signature checks and webhooks in seven languages | Saved cards and tokenization |
+| Capture, refunds, disputes, settlements and reconciliation | Mobile SDKs |
 
 ## Contributing
 
@@ -139,4 +143,4 @@ Found a mistake? Open an issue.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Razorpay and the other product names and logos shown here are trademarks of their owners.
