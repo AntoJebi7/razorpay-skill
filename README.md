@@ -142,7 +142,7 @@ The agent reads `SKILL.md` first and opens a reference file only when the task n
 
 - Every Razorpay fact links back to Razorpay's documentation or the official SDK source. Where the two disagree, the skill follows the docs and says so.
 - The Next.js routes (typechecked) and the Express sample are run against these cases: a captured payment, an authorized one (answered as processing), another user's order, a bad signature, a payment for a different order or amount, a handler error followed by a retry, a duplicate event, a late event on a refunded order and a late authorisation after a failure.
-- Signature checks are tested against the Node SDK's own helper. The capture checks are compiled against the official Java (1.4.10) and .NET (3.3.2) SDKs, and the Rust code is compiled and tested.
+- Signature checks are tested against the Node SDK's own helper. The capture checks are compiled against the official Java (1.4.10) and .NET (3.3.2) SDKs. The Rust code is compiled and tested.
 - CI checks the skill format and the plugin manifest on every push.
 
 The samples show the payment logic. Connect them to your own sign in, database, queue and rate limiter before production. Test in test mode first.
