@@ -48,10 +48,10 @@ There is no Checkout signature for QR payments. **The webhook is the proof of pa
 
 `qr_code.credited` carries both `payload.qr_code.entity` and `payload.payment.entity`. In the handler:
 
-1. Verify the raw body signature and deduplicate on `x-razorpay-event-id` ([verification-and-webhooks.md](verification-and-webhooks.md)).
+1. Verify the raw body signature. Open one database transaction and store `x-razorpay-event-id` in it; if the id is already there, stop ([verification-and-webhooks.md](verification-and-webhooks.md)).
 2. Find the order by the stored `qr_code` id, not by amount.
 3. Check the payment amount equals what the order expects and the payment status is `captured`.
-4. Mark the order paid through the same idempotent function as your other payment paths.
+4. In the same transaction, mark the order paid with the same conditional update as your other payment paths (only from `created` or `failed`) and queue fulfilment. On any error, roll back and return 500 so Razorpay retries.
 
 For a `multiple_use` code, record every `payment.entity.id` once; one code receives many payments.
 

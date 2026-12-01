@@ -67,7 +67,7 @@ const valid = safeEqual(expected, query.razorpay_signature ?? "");
 | `payment_link.expired` | The link expired unpaid |
 | `payment_link.cancelled` | You cancelled the link |
 
-Handle them with the same raw body check, deduplication and fast 2xx rules as order webhooks ([verification-and-webhooks.md](verification-and-webhooks.md)). Find the invoice by the stored link id or `reference_id`, never by amount.
+Handle them with the same raw body check, transactional event id and fast 2xx rules as order webhooks ([verification-and-webhooks.md](verification-and-webhooks.md)). Find the invoice by the stored link id or `reference_id`, never by amount. Check that the link's `amount_paid` equals the invoice amount before marking it paid. Make the update conditional, so a cancelled or refunded invoice is not reopened.
 
 ## Rules
 

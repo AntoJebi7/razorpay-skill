@@ -11,6 +11,7 @@ valid    = constant_time_equal(expected, razorpay_signature)
 
 - Use the `order_id` your server created and stored. Look it up first; reject unknown orders.
 - If the check fails, reject the payment entirely: do not fulfil and do not retry.
+- If it passes, the response came from Razorpay, but the money may not be captured yet. Fetch the payment and mark the order paid only when it is `captured` for this order and amount (section 6).
 - SDK helper (plain `===` compare):
   ```js
   const { validatePaymentVerification } = require("razorpay/dist/utils/razorpay-utils");

@@ -120,7 +120,7 @@ From Razorpay's payment retries page:
 Rules:
 
 - **Set access from the subscription's own fields** (`status`, `current_end`, `paid_count`) after each event. Do not add one month per `subscription.charged` event, because events can arrive twice and out of order. Re-fetch with `razorpay.subscriptions.fetch(id)` when unsure.
-- Deduplicate on `x-razorpay-event-id` as for one-time payments. Record each charge's `payment_id` once.
+- Store `x-razorpay-event-id` in the same transaction as the access change, as for one-time payments, so a failed handler is retried. Record each charge's `payment_id` once (unique index).
 - The signature check, raw body and fast 2xx rules from [verification-and-webhooks.md](verification-and-webhooks.md) apply unchanged.
 
 ## Changes and cancellation

@@ -72,7 +72,7 @@ Only `processed` means the beneficiary's bank accepted it. A payout in `processi
 
 ## Webhooks
 
-Set them up in the RazorpayX Dashboard. Verify them exactly like payment webhooks: raw body, webhook secret, constant time compare, deduplicate on `x-razorpay-event-id`.
+Set them up in the RazorpayX Dashboard. Verify them exactly like payment webhooks: raw body, webhook secret, constant time compare, event id stored in the same transaction as the status change. Payout events can arrive out of order: never move a `processed` payout back to `processing`.
 
 | Event | Meaning |
 |---|---|

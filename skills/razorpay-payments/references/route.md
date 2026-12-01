@@ -83,7 +83,7 @@ Partial reversals are allowed, several times per transfer. Reversals and refunds
 | `settlement.processed` | Settlement reached a bank account |
 | `product.route.under_review`, `product.route.needs_clarification`, `product.route.activated` | Linked account verification progress |
 
-Same signature, raw body and deduplication rules as every other webhook ([verification-and-webhooks.md](verification-and-webhooks.md)).
+Same signature, raw body and transactional event id rules as every other webhook ([verification-and-webhooks.md](verification-and-webhooks.md)).
 
 ## Rules
 

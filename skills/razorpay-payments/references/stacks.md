@@ -19,7 +19,7 @@ Official SDKs: Node `razorpay`, Python `razorpay`, PHP `razorpay/razorpay`, Java
 
 Take `order_id`, `subscription_id` and `payment_link_id` from **your database**, not from the browser. Every SDK helper below reads them from a field named after the Razorpay response (for example `razorpay_order_id`), so put your stored value in that field.
 
-**A valid signature is step one, not proof of payment.** After it passes, fetch the payment (`GET /v1/payments/{id}` or the SDK's fetch call) and mark the order paid only if its `status` is `captured`, its `order_id` is yours and its `amount` matches. If it is `authorized`, answer "processing" and let the webhook finish. The Express sample shows the full flow; the other languages show only the signature step.
+**A valid signature is step one, not proof of payment.** After it passes, fetch the payment (`GET /v1/payments/{id}` or the SDK's fetch call) and mark the order paid only if its `status` is `captured`, its `order_id` is yours and its `amount` matches. If it is `authorized`, answer "processing" and let the webhook finish. The Express sample shows the full flow. Python, PHP and Ruby show the capture check; add the same fetch in the other languages.
 
 ## Reading the raw webhook body
 
@@ -169,6 +169,10 @@ try:
 except SignatureVerificationError:
     ...  # reject, do not fulfil
 
+payment = client.payment.fetch(payment_id)
+if payment["status"] != "captured" or payment["order_id"] != stored_order_id or payment["amount"] != stored_amount:
+    ...  # not paid yet (answer "processing") or not this order: do not mark paid
+
 # Webhook: raw body as text
 try:
     client.utility.verify_webhook_signature(raw_body, header_signature, WEBHOOK_SECRET)
@@ -217,6 +221,11 @@ try {
     ]);
 } catch (SignatureVerificationError $e) {
     // reject, do not fulfil
+}
+
+$payment = $api->payment->fetch($paymentId);
+if ($payment->status !== 'captured' || $payment->order_id !== $storedOrderId || $payment->amount !== $storedAmount) {
+    // not paid yet (answer "processing") or not this order: do not mark paid
 }
 
 // Webhook controller (Laravel)
@@ -303,6 +312,11 @@ begin
   )
 rescue SecurityError
   # reject, do not fulfil
+end
+
+payment = Razorpay::Payment.fetch(payment_id)
+unless payment.status == "captured" && payment.order_id == stored_order_id && payment.amount == stored_amount
+  # not paid yet (answer "processing") or not this order: do not mark paid
 end
 
 # Webhook controller: skip_forgery_protection for this action

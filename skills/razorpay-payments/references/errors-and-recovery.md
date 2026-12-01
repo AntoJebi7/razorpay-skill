@@ -68,7 +68,8 @@ Webhooks can be delayed, fail on your side or be disabled after 24 hours of fail
 
 ```ts
 // Run every 10 to 15 minutes from a cron job, not from a page request.
-const pending = await findOrdersWithStatus("created", { olderThanMinutes: 15, newerThanDays: 4 });
+// "failed" is included: a bank can still authorize those payments late.
+const pending = await findOrdersWithStatus(["created", "failed"], { olderThanMinutes: 15, newerThanDays: 4 });
 
 for (const order of pending) {
   const rzpOrder = await razorpay.orders.fetch(order.razorpayOrderId);

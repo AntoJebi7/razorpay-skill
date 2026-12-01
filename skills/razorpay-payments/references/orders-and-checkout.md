@@ -70,5 +70,5 @@ rzp.open();
 - Passing rupees (`299`) instead of paise (`29900`).
 - Creating the order or computing the amount in the browser.
 - Reusing an old order for a new purchase. Create a new order for each attempt at a new purchase.
-- Showing "payment successful" from the `handler` without a server-side signature check.
+- Showing "payment successful" from the `handler` before the server has checked the signature and confirmed the payment is captured.
 - Using `Number(price) * 100` on a float like `19.99` without `Math.round`, which gives `1998.9999999999998`.

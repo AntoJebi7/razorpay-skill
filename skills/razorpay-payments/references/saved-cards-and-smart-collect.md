@@ -56,6 +56,6 @@ const va = await razorpay.virtualAccounts.create({
 Rules:
 
 - **Customers choose the amount** in a bank transfer. Compare what arrived with what is owed: it can be short, exact or more. Apply the payment to open invoices in your own code.
-- Credit the customer from `virtual_account.credited`, deduplicated on `x-razorpay-event-id` and on the payment id.
+- Credit the customer from `virtual_account.credited`. Store the event id and the payment id (unique index) in the same transaction as the credit, so a duplicate is skipped and a failed handler is retried.
 - `razorpay.virtualAccounts.fetchPayments(vaId)` lists payments for the reconciliation job. `close(vaId)` stops new payments.
 - Smart Collect is an on-demand feature; check the current options on https://razorpay.com/docs/payments/smart-collect/ .

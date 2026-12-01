@@ -2,6 +2,18 @@
 
 All notable changes to this skill are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.3.2 (2026-12-01)
+
+Applies the 1.3.1 payment rules to every other product guide.
+
+### Fixed
+
+- Python, PHP and Ruby samples now fetch the payment and require `captured` for the stored order and amount after the signature check.
+- The reconciliation job also checks orders marked `failed`, so late authorisations are completed.
+- QR code, Subscription, Payment Link, Smart Collect, Route and payout webhooks store the event id in the same transaction as their effects.
+- Payment Links check `amount_paid` against the invoice. Payout events never move a `processed` payout backwards.
+- The Checkout signature section and the common mistakes list say a valid signature alone is not proof of payment.
+
 ## 1.3.1 (2026-12-01)
 
 Fixes from a security review of the samples.

@@ -5,7 +5,7 @@ license: MIT
 compatibility: Works with any backend language and mobile app. Code samples cover Node.js 18+ (Next.js App Router and Express), Python, PHP, Java, Go, Ruby, .NET and Rust, plus React Native and Flutter, with Razorpay's official SDKs where they exist (Node package tested with 2.9.8).
 metadata:
   author: AntoJebi7
-  version: "1.3.1"
+  version: "1.3.2"
 ---
 
 # Razorpay payments
