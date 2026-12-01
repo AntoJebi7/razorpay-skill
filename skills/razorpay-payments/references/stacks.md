@@ -6,7 +6,7 @@ The flow is the same in every language: create the order on the server, open Che
 2. Which official SDK call verifies a signature
 3. Whether that call returns a boolean or throws
 
-Official SDKs: Node `razorpay`, Python `razorpay`, PHP `razorpay/razorpay`, Java `com.razorpay:razorpay-java`, Go `github.com/razorpay/razorpay-go`, Ruby `razorpay`, .NET `Razorpay`. Install the current version from each package registry.
+Official SDKs: Node `razorpay`, Python `razorpay`, PHP `razorpay/razorpay`, Java `com.razorpay:razorpay-java`, Go `github.com/razorpay/razorpay-go`, Ruby `razorpay`, .NET `Razorpay`. Install the current version from each package registry. Rust has no official SDK; see the Rust section for plain HMAC and REST calls.
 
 ## Signature messages (same in every language)
 
@@ -34,6 +34,7 @@ Take `order_id`, `subscription_id` and `payment_link_id` from **your database**,
 | Go `net/http` | `io.ReadAll(r.Body)` | `r.Header.Get("X-Razorpay-Signature")` |
 | Rails | `request.raw_post` | `request.headers["X-Razorpay-Signature"]` |
 | ASP.NET Core | `await new StreamReader(Request.Body).ReadToEndAsync()` | `Request.Headers["X-Razorpay-Signature"]` |
+| Rust (axum, actix-web) | a `Bytes` body extractor | `headers.get("x-razorpay-signature")` |
 
 Common mistakes:
 
@@ -313,6 +314,64 @@ static bool IsValid(string message, string signature, string secret)
 
 // Checkout: IsValid($"{storedOrderId}|{paymentId}", signature, keySecret)
 // Webhook:  IsValid(rawBody, Request.Headers["X-Razorpay-Signature"], webhookSecret)
+```
+
+## Rust
+
+Razorpay has no official Rust SDK. None is needed: call the REST API with basic auth and verify signatures with the `hmac`, `sha2` and `hex` crates. `verify_slice` compares in constant time.
+
+```toml
+[dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+```
+
+```rust
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
+
+type HmacSha256 = Hmac<Sha256>;
+
+/// Constant time HMAC SHA256 check against a hex signature from Razorpay.
+pub fn is_valid_signature(message: &[u8], signature_hex: &str, secret: &str) -> bool {
+    let Ok(signature) = hex::decode(signature_hex) else { return false };
+    let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    mac.update(message);
+    mac.verify_slice(&signature).is_ok()
+}
+
+// Checkout: is_valid_signature(format!("{stored_order_id}|{payment_id}").as_bytes(), &signature, &key_secret)
+// Webhook:  is_valid_signature(&raw_body, &header_signature, &webhook_secret)
+```
+
+Webhook route in axum: take the body as `Bytes` so nothing parses it first.
+
+```rust
+use axum::{body::Bytes, http::{HeaderMap, StatusCode}};
+
+async fn razorpay_webhook(headers: HeaderMap, body: Bytes) -> StatusCode {
+    let signature = headers.get("x-razorpay-signature").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let secret = std::env::var("RAZORPAY_WEBHOOK_SECRET").unwrap_or_default();
+    if !is_valid_signature(&body, signature, &secret) {
+        return StatusCode::BAD_REQUEST;
+    }
+    // record headers["x-razorpay-event-id"], skip duplicates, then parse with serde_json::from_slice(&body)
+    StatusCode::OK
+}
+```
+
+In actix-web, take `body: web::Bytes` the same way. Create orders with any HTTP client, for example reqwest:
+
+```rust
+let order: serde_json::Value = reqwest::Client::new()
+    .post("https://api.razorpay.com/v1/orders")
+    .basic_auth(&key_id, Some(&key_secret))
+    .json(&serde_json::json!({ "amount": price_paise, "currency": "INR", "receipt": receipt }))
+    .send().await?
+    .error_for_status()?
+    .json().await?;
+let order_id = order["id"].as_str().unwrap_or_default();
 ```
 
 ## Frontend

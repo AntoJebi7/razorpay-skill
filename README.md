@@ -12,6 +12,8 @@
   <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
   <img src="https://img.shields.io/badge/Ruby-CC342D?style=flat-square&logo=ruby&logoColor=white" alt="Ruby">
   <img src="https://img.shields.io/badge/.NET-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET">
+  <img src="https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter">
   <img src="https://img.shields.io/badge/Claude_Code-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude Code">
   <img src="https://img.shields.io/badge/Agent_Skills-standard-1D6FE8?style=flat-square" alt="Agent Skills standard">
   <img src="https://img.shields.io/badge/License-MIT-16A34A?style=flat-square" alt="MIT License">
@@ -25,7 +27,7 @@
   <a href="#contents"><b>Contents</b></a>
 </p>
 
-razorpay-skill is an [Agent Skill](https://agentskills.io) for Claude Code, Cursor, Codex and other coding agents. It gives the agent the payment flow, the rules and working code for Razorpay payments in any backend: Next.js, Express, Django, FastAPI, Laravel, Spring Boot, Go, Rails or ASP.NET. It covers one-time payments, Subscriptions, Payment Links and UPI QR codes. It also shows the agent how to reconcile settlements with your orders and recover when webhooks go missing.
+razorpay-skill is an [Agent Skill](https://agentskills.io) for Claude Code, Cursor, Codex and other coding agents. It gives the agent the payment flow, the rules and working code for Razorpay payments in any backend or app: Next.js, Express, Django, FastAPI, Laravel, Spring Boot, Go, Rails, ASP.NET, Rust, React Native or Flutter. It covers one-time payments, Subscriptions, Payment Links, UPI QR codes, saved cards, Smart Collect, marketplace splits with Route and RazorpayX payouts. It also shows the agent how to reconcile settlements with your orders and recover when webhooks go missing.
 
 > [!TIP]
 > Community built and checked line by line against Razorpay's [documentation](https://razorpay.com/docs) and the source of its official SDKs. If the two ever disagree, the docs win and an issue here is welcome.
@@ -89,6 +91,9 @@ Set up monthly Razorpay subscriptions with a 7 day grace period
 Send a Razorpay payment link for each unpaid invoice
 Show a UPI QR code on the order page and confirm it from the webhook
 Write a daily job that reconciles Razorpay settlements with our orders
+Split each order between the seller and us with Razorpay Route
+Pay vendors through RazorpayX without paying anyone twice
+Add Razorpay to our Flutter app
 Review my Razorpay integration for security issues
 My Razorpay webhook signature check always fails in Laravel
 Connect the Razorpay MCP server in read only mode
@@ -103,7 +108,8 @@ skills/razorpay-payments/
 ├── SKILL.md                            payment flow, 12 rules, review checklist
 └── references/
     ├── nextjs-app-router.md            order, verify and webhook routes plus a pay button
-    ├── stacks.md                       Express, Python, PHP, Java, Go, Ruby and .NET
+    ├── stacks.md                       Express, Python, PHP, Java, Go, Ruby, .NET and Rust
+    ├── mobile-apps.md                  Android, iOS, React Native and Flutter
     ├── orders-and-checkout.md          orders, payment states, Checkout options
     ├── verification-and-webhooks.md    signatures, raw body, retries, idempotency
     ├── capture-and-refunds.md          capture settings, refunds, SDK errors
@@ -111,6 +117,9 @@ skills/razorpay-payments/
     ├── payment-links.md                links, callback signature, link webhooks
     ├── qr-codes.md                     UPI QR codes, expiry rules, QR webhooks
     ├── settlements-and-reconciliation.md  settlement timing, recon report, daily job
+    ├── saved-cards-and-smart-collect.md   card tokens, customer identifiers
+    ├── route.md                        marketplace splits, holds, reversals
+    ├── payouts.md                      RazorpayX payouts with idempotency keys
     ├── errors-and-recovery.md          error codes, late payments, reconciliation, disputes
     ├── mcp-server.md                   official Razorpay MCP server, safe setup
     └── testing-and-go-live.md          test mode, local webhooks, go-live checklist
@@ -118,12 +127,13 @@ skills/razorpay-payments/
 
 The agent reads `SKILL.md` first and opens a reference file only when the task needs it. Until the skill runs it costs under 300 tokens of context.
 
-| Covered | Not covered yet |
+| Area | Covered |
 |---|---|
-| One-time payments with Orders and Standard Checkout | Route and Smart Collect |
-| Subscriptions, Payment Links and UPI QR codes | RazorpayX payouts |
-| Signature checks and webhooks in seven languages | Saved cards and tokenization |
-| Capture, refunds, disputes, settlements and reconciliation | Mobile SDKs |
+| Payments | Orders, Standard Checkout, capture, refunds, saved cards |
+| Recurring and requests | Subscriptions, Payment Links, UPI QR codes, Smart Collect |
+| Money movement | Route splits, RazorpayX payouts, settlements and reconciliation |
+| Reliability | Signatures, webhooks, late payments, disputes, error recovery |
+| Platforms | Node, Python, PHP, Java, Go, Ruby, .NET, Rust, Android, iOS, React Native, Flutter |
 
 ## Contributing
 

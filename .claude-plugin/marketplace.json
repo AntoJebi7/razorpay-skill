@@ -9,7 +9,7 @@
     {
       "name": "razorpay-skill",
       "source": "./",
-      "description": "Razorpay payments in any backend: orders, Checkout, signature verification, webhooks, refunds, Subscriptions, Payment Links, QR codes and reconciliation."
+      "description": "Razorpay payments in any backend: orders, Checkout, signature verification, webhooks, refunds, Subscriptions, Payment Links, QR codes, Route, payouts, mobile apps and reconciliation."
     }
   ]
 }

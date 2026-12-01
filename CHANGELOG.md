@@ -2,6 +2,23 @@
 
 All notable changes to this skill are listed here. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.3.0 (2026-12-01)
+
+The skill now covers every Razorpay payment and payout product a typical app needs.
+
+### Added
+
+- Route: splits on the order or after payment, holds, `reverse_all` refunds, transfer reversals and Route webhooks.
+- RazorpayX payouts: contacts, fund accounts, payouts over REST with a stored `X-Payout-Idempotency` key, IP allowlisting, payout states and webhooks.
+- Saved cards (tokenisation) with `customer_id` at Checkout and token management, plus Smart Collect customer identifiers.
+- Mobile apps: the server first flow for Android, iOS, React Native and Flutter with React Native and Flutter samples.
+- Rust: constant time HMAC verification, an axum webhook route and REST order creation.
+
+### Changed
+
+- Rule 11 also covers payouts and transfers. Two new review checklist items.
+- The banner shows Claude, Codex and Cursor.
+
 ## 1.2.0 (2026-12-01)
 
 ### Added
