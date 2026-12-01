@@ -1,11 +1,17 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="razorpay-skill: an Agent Skill for correct Razorpay payments in Next.js and Node.js" width="100%">
+  <img src="assets/banner.svg" alt="razorpay-skill: an Agent Skill for correct Razorpay payments in any backend" width="100%">
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Razorpay-0C2451?style=flat-square&logo=razorpay&logoColor=white" alt="Razorpay">
   <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js">
-  <img src="https://img.shields.io/badge/Node.js_18+-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 18+">
+  <img src="https://img.shields.io/badge/Node.js-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/PHP-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP">
+  <img src="https://img.shields.io/badge/Java-E76F00?style=flat-square&logo=openjdk&logoColor=white" alt="Java">
+  <img src="https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go">
+  <img src="https://img.shields.io/badge/Ruby-CC342D?style=flat-square&logo=ruby&logoColor=white" alt="Ruby">
+  <img src="https://img.shields.io/badge/.NET-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET">
   <img src="https://img.shields.io/badge/Claude_Code-D97757?style=flat-square&logo=claude&logoColor=white" alt="Claude Code">
   <img src="https://img.shields.io/badge/Agent_Skills-standard-1D6FE8?style=flat-square" alt="Agent Skills standard">
   <img src="https://img.shields.io/badge/License-MIT-16A34A?style=flat-square" alt="MIT License">
@@ -19,7 +25,7 @@
   <a href="#contents"><b>Contents</b></a>
 </p>
 
-razorpay-skill is an [Agent Skill](https://agentskills.io) for Claude Code, Cursor, Codex and other coding agents. It gives the agent the payment flow, the rules and working code for Razorpay one-time payments in Next.js and Node.js.
+razorpay-skill is an [Agent Skill](https://agentskills.io) for Claude Code, Cursor, Codex and other coding agents. It gives the agent the payment flow, the rules and working code for Razorpay payments in any backend: Next.js, Express, Django, FastAPI, Laravel, Spring Boot, Go, Rails or ASP.NET. It covers one-time payments, Subscriptions and Payment Links. It also knows how to recover when webhooks go missing.
 
 > [!NOTE]
 > Unofficial. Not affiliated with, endorsed by or sponsored by Razorpay. Logos belong to their owners and appear here only to show compatibility. Where this skill and the [official docs](https://razorpay.com/docs) disagree, follow the official docs.
@@ -56,7 +62,7 @@ Claude.ai: zip the `skills/razorpay-payments` folder and upload it as a custom s
   <img src="assets/flow.svg" alt="Four steps: the server creates an order, the browser opens Checkout, the server verifies the signature and the webhook confirms the payment" width="100%">
 </p>
 
-The agent builds every payment in these four steps. The order is fulfilled by whichever of steps 3 and 4 arrives first, exactly once. Each rule comes from Razorpay's documentation or the official `razorpay` Node SDK (2.9.8). The signature code was tested against the SDK.
+The agent builds every payment in these four steps. The order is fulfilled by whichever of steps 3 and 4 arrives first, exactly once. Each rule comes from Razorpay's documentation or the source of its official SDKs. The Node signature code was tested against the `razorpay` package (2.9.8).
 
 ## The bugs it prevents
 
@@ -68,6 +74,9 @@ The agent builds every payment in these four steps. The order is fulfilled by wh
 | Verify call and webhook both fulfil the order | One conditional database update lets fulfilment run only once |
 | Payments never captured | Auto-capture is set up, since Razorpay refunds uncaptured payments after 3 days |
 | Duplicate or late webhooks change the order | Events are deduplicated on `x-razorpay-event-id` and a late event never undoes a paid order |
+| A failed payment closes the order, then the bank confirms it | Orders stay open for late authorisation and a reconciliation job catches missed webhooks |
+| A timeout is retried and the customer is refunded twice | The current state is fetched before any retry |
+| The agent refunds or captures on its own | Every action that moves money needs the user's explicit yes |
 
 ## Usage
 
@@ -75,9 +84,12 @@ The skill loads when a request mentions Razorpay or taking payments in India. So
 
 ```text
 Add Razorpay checkout to the course page of this Next.js app
+Accept Razorpay payments in my Django shop
+Set up monthly Razorpay subscriptions with a 7 day grace period
+Send a Razorpay payment link for each unpaid invoice
 Review my Razorpay integration for security issues
-My Razorpay webhook signature check always fails
-Add a refund button to the admin orders page
+My Razorpay webhook signature check always fails in Laravel
+Connect the Razorpay MCP server in read only mode
 ```
 
 In Claude Code you can also run it by name: `/razorpay-skill:razorpay-payments`.
@@ -86,22 +98,28 @@ In Claude Code you can also run it by name: `/razorpay-skill:razorpay-payments`.
 
 ```text
 skills/razorpay-payments/
-├── SKILL.md                            payment flow, 10 rules, review checklist
+├── SKILL.md                            payment flow, 12 rules, review checklist
 └── references/
     ├── nextjs-app-router.md            order, verify and webhook routes plus a pay button
+    ├── stacks.md                       Express, Python, PHP, Java, Go, Ruby and .NET
     ├── orders-and-checkout.md          orders, payment states, Checkout options
     ├── verification-and-webhooks.md    signatures, raw body, retries, idempotency
     ├── capture-and-refunds.md          capture settings, refunds, SDK errors
+    ├── subscriptions.md                plans, states, retries, subscription webhooks
+    ├── payment-links.md                links, callback signature, link webhooks
+    ├── errors-and-recovery.md          error codes, late payments, reconciliation, disputes
+    ├── mcp-server.md                   official Razorpay MCP server, safe setup
     └── testing-and-go-live.md          test mode, local webhooks, go-live checklist
 ```
 
-The agent reads `SKILL.md` first and opens a reference file only when the task needs it. Until the skill runs it costs about 200 tokens of context.
+The agent reads `SKILL.md` first and opens a reference file only when the task needs it. Until the skill runs it costs under 300 tokens of context.
 
 | Covered | Not covered yet |
 |---|---|
-| One-time payments with Orders and Standard Checkout | Subscriptions and Payment Links |
-| Signature checks and webhooks | Route and Smart Collect |
-| Capture settings and refunds | Mobile SDKs |
+| One-time payments with Orders and Standard Checkout | Route and Smart Collect |
+| Subscriptions and Payment Links | RazorpayX payouts |
+| Signature checks and webhooks in seven languages | QR codes and settlements |
+| Capture, refunds, disputes and reconciliation | Mobile SDKs |
 
 ## Contributing
 

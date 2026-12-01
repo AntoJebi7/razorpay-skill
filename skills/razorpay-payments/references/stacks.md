@@ -1,0 +1,320 @@
+# Any backend stack
+
+The flow is the same in every language: create the order on the server, open Checkout in the browser, verify the signature on the server and confirm through the webhook. Only three things change between stacks:
+
+1. How you read the **raw** webhook body
+2. Which official SDK call verifies a signature
+3. Whether that call returns a boolean or throws
+
+Official SDKs: Node `razorpay`, Python `razorpay`, PHP `razorpay/razorpay`, Java `com.razorpay:razorpay-java`, Go `github.com/razorpay/razorpay-go`, Ruby `razorpay`, .NET `Razorpay`. Install the current version from each package registry.
+
+## Signature messages (same in every language)
+
+| What | HMAC SHA256 message | Key |
+|---|---|---|
+| Standard Checkout | `order_id + "\|" + razorpay_payment_id` | key secret |
+| Subscription Checkout | `razorpay_payment_id + "\|" + subscription_id` | key secret |
+| Payment Link callback | `payment_link_id + "\|" + payment_link_reference_id + "\|" + payment_link_status + "\|" + razorpay_payment_id` | key secret |
+| Webhook | the raw request body, byte for byte | webhook secret |
+
+Take `order_id`, `subscription_id` and `payment_link_id` from **your database**, not from the browser. Every SDK helper below reads them from a field named after the Razorpay response (for example `razorpay_order_id`), so put your stored value in that field.
+
+## Reading the raw webhook body
+
+| Stack | Raw body | Signature header |
+|---|---|---|
+| Next.js App Router | `await req.text()` | `req.headers.get("x-razorpay-signature")` |
+| Express | `express.raw({ type: "application/json" })` on the webhook route, then `req.body.toString("utf8")` | `req.get("x-razorpay-signature")` |
+| Django | `request.body` (bytes) | `request.headers["X-Razorpay-Signature"]` |
+| Flask | `request.get_data(as_text=True)` | `request.headers["X-Razorpay-Signature"]` |
+| FastAPI | `(await request.body()).decode()` | `request.headers["x-razorpay-signature"]` |
+| Laravel | `$request->getContent()` | `$request->header('X-Razorpay-Signature')` |
+| Plain PHP | `file_get_contents('php://input')` | `$_SERVER['HTTP_X_RAZORPAY_SIGNATURE']` |
+| Spring Boot | `@RequestBody String payload` | `@RequestHeader("X-Razorpay-Signature") String signature` |
+| Go `net/http` | `io.ReadAll(r.Body)` | `r.Header.Get("X-Razorpay-Signature")` |
+| Rails | `request.raw_post` | `request.headers["X-Razorpay-Signature"]` |
+| ASP.NET Core | `await new StreamReader(Request.Body).ReadToEndAsync()` | `Request.Headers["X-Razorpay-Signature"]` |
+
+Common mistakes:
+
+- **Express:** a global `app.use(express.json())` parses the body before your route sees it. Register the webhook route with `express.raw()` **before** `express.json()`. Another option is to exclude that path from the JSON parser.
+- **Django:** CSRF middleware rejects the POST. Mark the webhook view `@csrf_exempt` (the signature check replaces CSRF here).
+- **Laravel:** add the webhook path to the CSRF exceptions. Do not read `$request->all()` and re-encode it.
+- **ASP.NET Core:** if middleware reads the body first, call `Request.EnableBuffering()` and rewind the stream before reading it.
+- **Any framework:** do not verify `json.dumps(data)`, `json_encode($data)` or `JSON.stringify(body)`. Re-encoding changes spacing and key order, so the HMAC no longer matches.
+
+The event id for deduplication is in the `x-razorpay-event-id` header on every stack.
+
+## Official verify helpers
+
+| Language | Checkout signature | Webhook signature | On mismatch | Constant time |
+|---|---|---|---|---|
+| Node | `validatePaymentVerification({ order_id, payment_id }, signature, secret)` | `validateWebhookSignature(rawBody, signature, secret)` | returns `false` | No (`===`) |
+| Python | `client.utility.verify_payment_signature({...})` | `client.utility.verify_webhook_signature(raw_body, signature, secret)` | raises `SignatureVerificationError` | Yes |
+| PHP | `$api->utility->verifyPaymentSignature([...])` | `$api->utility->verifyWebhookSignature($rawBody, $signature, $secret)` | throws `SignatureVerificationError` | Yes |
+| Java | `Utils.verifyPaymentSignature(json, secret)` | `Utils.verifyWebhookSignature(rawBody, signature, secret)` | returns `false` | Yes |
+| Go | `utils.VerifyPaymentSignature(params, signature, secret)` | `utils.VerifyWebhookSignature(rawBody, signature, secret)` | returns `false` | Yes |
+| Ruby | `Razorpay::Utility.verify_payment_signature(hash)` | `Razorpay::Utility.verify_webhook_signature(raw_body, signature, secret)` | raises `SecurityError` | Yes |
+| .NET | `Utils.verifyPaymentSignature(dict)` | `Utils.verifyWebhookSignature(rawBody, signature, secret)` | throws `SignatureVerificationError` | No (`Equals`) |
+
+Checked against each SDK's source on GitHub. Where the helper is not constant time (Node and .NET), write the HMAC yourself as shown below.
+
+Helpers that throw must be wrapped: treat the exception as "invalid signature" and return 400. Do not let it bubble up as a 500, because Razorpay retries 5xx responses and the webhook can get disabled.
+
+## Node with Express
+
+```js
+const express = require("express");
+const crypto = require("node:crypto");
+const Razorpay = require("razorpay");
+
+const app = express();
+const razorpay = new Razorpay({
+  key_id: process.env.RAZORPAY_KEY_ID,
+  key_secret: process.env.RAZORPAY_KEY_SECRET,
+});
+
+function safeEqual(a, b) {
+  const x = Buffer.from(a, "utf8");
+  const y = Buffer.from(b, "utf8");
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+const hmac = (message, secret) =>
+  crypto.createHmac("sha256", secret).update(message).digest("hex");
+
+// Raw body route first, before express.json()
+app.post("/api/razorpay/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+  const raw = req.body.toString("utf8");
+  const signature = req.get("x-razorpay-signature") || "";
+  if (!safeEqual(hmac(raw, process.env.RAZORPAY_WEBHOOK_SECRET), signature)) {
+    return res.status(400).send("invalid signature");
+  }
+  const eventId = req.get("x-razorpay-event-id");
+  const event = JSON.parse(raw);
+  // Record eventId; if it was already recorded, return 200 and stop.
+  // Then handle event.event ("order.paid", "payment.failed" and so on).
+  res.sendStatus(200);
+});
+
+app.use(express.json());
+
+app.post("/api/razorpay/order", async (req, res) => {
+  const pricePaise = await getPricePaise(req.body.productId); // from your database
+  const order = await razorpay.orders.create({
+    amount: pricePaise,
+    currency: "INR",
+    receipt: `rcpt_${Date.now()}`,
+  });
+  await saveOrder(order.id, req.body.productId, pricePaise);
+  res.json({ orderId: order.id, amount: order.amount, keyId: process.env.RAZORPAY_KEY_ID });
+});
+
+app.post("/api/razorpay/verify", async (req, res) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+  const order = await findOrder(razorpay_order_id); // must exist in your database
+  if (!order) return res.status(404).json({ ok: false });
+  const expected = hmac(`${order.id}|${razorpay_payment_id}`, process.env.RAZORPAY_KEY_SECRET);
+  if (!safeEqual(expected, razorpay_signature || "")) return res.status(400).json({ ok: false });
+  await markPaid(order.id, razorpay_payment_id); // conditional update, runs fulfilment once
+  res.json({ ok: true });
+});
+```
+
+`getPricePaise`, `saveOrder`, `findOrder` and `markPaid` are your own data functions. [nextjs-app-router.md](nextjs-app-router.md) shows how `markPaid` stays idempotent.
+
+## Python
+
+```python
+import razorpay
+from razorpay.errors import SignatureVerificationError
+
+client = razorpay.Client(auth=(KEY_ID, KEY_SECRET))
+
+order = client.order.create({"amount": price_paise, "currency": "INR", "receipt": receipt})
+
+# Checkout signature: use the order id from your database
+try:
+    client.utility.verify_payment_signature({
+        "razorpay_order_id": stored_order_id,
+        "razorpay_payment_id": payment_id,
+        "razorpay_signature": signature,
+    })
+except SignatureVerificationError:
+    ...  # reject, do not fulfil
+
+# Webhook: raw body as text
+try:
+    client.utility.verify_webhook_signature(raw_body, header_signature, WEBHOOK_SECRET)
+except SignatureVerificationError:
+    ...  # return 400
+```
+
+Django view:
+
+```python
+from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponse
+
+@csrf_exempt
+def razorpay_webhook(request):
+    raw_body = request.body.decode("utf-8")
+    signature = request.headers.get("X-Razorpay-Signature", "")
+    try:
+        client.utility.verify_webhook_signature(raw_body, signature, WEBHOOK_SECRET)
+    except SignatureVerificationError:
+        return HttpResponse(status=400)
+    event_id = request.headers.get("X-Razorpay-Event-Id")
+    # record event_id, skip duplicates, handle the event
+    return HttpResponse(status=200)
+```
+
+## PHP and Laravel
+
+```php
+use Razorpay\Api\Api;
+use Razorpay\Api\Errors\SignatureVerificationError;
+
+$api = new Api(env('RAZORPAY_KEY_ID'), env('RAZORPAY_KEY_SECRET'));
+
+$order = $api->order->create([
+    'amount' => $pricePaise,
+    'currency' => 'INR',
+    'receipt' => $receipt,
+]);
+
+try {
+    $api->utility->verifyPaymentSignature([
+        'razorpay_order_id' => $storedOrderId,
+        'razorpay_payment_id' => $paymentId,
+        'razorpay_signature' => $signature,
+    ]);
+} catch (SignatureVerificationError $e) {
+    // reject, do not fulfil
+}
+
+// Webhook controller (Laravel)
+$raw = $request->getContent();
+try {
+    $api->utility->verifyWebhookSignature($raw, $request->header('X-Razorpay-Signature'), env('RAZORPAY_WEBHOOK_SECRET'));
+} catch (SignatureVerificationError $e) {
+    return response('invalid signature', 400);
+}
+```
+
+## Java and Spring Boot
+
+```java
+RazorpayClient razorpay = new RazorpayClient(keyId, keySecret);
+
+JSONObject orderRequest = new JSONObject();
+orderRequest.put("amount", pricePaise); // integer paise
+orderRequest.put("currency", "INR");
+orderRequest.put("receipt", receipt);
+Order order = razorpay.orders.create(orderRequest);
+
+JSONObject attrs = new JSONObject();
+attrs.put("razorpay_order_id", storedOrderId);
+attrs.put("razorpay_payment_id", paymentId);
+attrs.put("razorpay_signature", signature);
+boolean valid = Utils.verifyPaymentSignature(attrs, keySecret);
+
+@PostMapping("/api/razorpay/webhook")
+public ResponseEntity<String> webhook(@RequestBody String payload,
+                                      @RequestHeader("X-Razorpay-Signature") String signature) throws RazorpayException {
+    if (!Utils.verifyWebhookSignature(payload, signature, webhookSecret)) {
+        return ResponseEntity.badRequest().body("invalid signature");
+    }
+    // record the event id, skip duplicates, handle the event
+    return ResponseEntity.ok("ok");
+}
+```
+
+## Go
+
+```go
+import (
+    razorpay "github.com/razorpay/razorpay-go"
+    "github.com/razorpay/razorpay-go/utils"
+)
+
+client := razorpay.NewClient(keyID, keySecret)
+order, err := client.Order.Create(map[string]interface{}{
+    "amount":   pricePaise,
+    "currency": "INR",
+    "receipt":  receipt,
+}, nil)
+
+params := map[string]interface{}{
+    "razorpay_order_id":   storedOrderID,
+    "razorpay_payment_id": paymentID,
+}
+valid := utils.VerifyPaymentSignature(params, signature, keySecret)
+
+func webhook(w http.ResponseWriter, r *http.Request) {
+    body, err := io.ReadAll(r.Body)
+    if err != nil || !utils.VerifyWebhookSignature(string(body), r.Header.Get("X-Razorpay-Signature"), webhookSecret) {
+        http.Error(w, "invalid signature", http.StatusBadRequest)
+        return
+    }
+    // record r.Header.Get("X-Razorpay-Event-Id"), skip duplicates, handle the event
+    w.WriteHeader(http.StatusOK)
+}
+```
+
+## Ruby on Rails
+
+```ruby
+Razorpay.setup(ENV["RAZORPAY_KEY_ID"], ENV["RAZORPAY_KEY_SECRET"])
+
+order = Razorpay::Order.create(amount: price_paise, currency: "INR", receipt: receipt)
+
+begin
+  Razorpay::Utility.verify_payment_signature(
+    razorpay_order_id: stored_order_id,
+    razorpay_payment_id: payment_id,
+    razorpay_signature: signature
+  )
+rescue SecurityError
+  # reject, do not fulfil
+end
+
+# Webhook controller: skip_forgery_protection for this action
+begin
+  Razorpay::Utility.verify_webhook_signature(request.raw_post, request.headers["X-Razorpay-Signature"], ENV["RAZORPAY_WEBHOOK_SECRET"])
+rescue SecurityError
+  return head(:bad_request)
+end
+```
+
+## .NET
+
+```csharp
+var client = new RazorpayClient(keyId, keySecret);
+var order = client.Order.Create(new Dictionary<string, object> {
+    { "amount", pricePaise },
+    { "currency", "INR" },
+    { "receipt", receipt },
+});
+```
+
+The .NET SDK compares signatures with `Equals`, so verify with your own constant time check (.NET 5 or later):
+
+```csharp
+using System.Security.Cryptography;
+using System.Text;
+
+static bool IsValid(string message, string signature, string secret)
+{
+    using var h = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+    var expected = Convert.ToHexString(h.ComputeHash(Encoding.UTF8.GetBytes(message))).ToLowerInvariant();
+    return CryptographicOperations.FixedTimeEquals(
+        Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(signature ?? ""));
+}
+
+// Checkout: IsValid($"{storedOrderId}|{paymentId}", signature, keySecret)
+// Webhook:  IsValid(rawBody, Request.Headers["X-Razorpay-Signature"], webhookSecret)
+```
+
+## Frontend
+
+Checkout is the same script on every stack: load `https://checkout.razorpay.com/v1/checkout.js`, pass `key` (the key id), `order_id`, `amount` and `currency` from your server, then post the handler response to your verify endpoint. Server rendered apps (Django templates, Blade, ERB, Thymeleaf, Razor) use the same snippet. See [orders-and-checkout.md](orders-and-checkout.md) for the options.

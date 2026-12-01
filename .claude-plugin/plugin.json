@@ -1,7 +1,7 @@
 {
   "name": "razorpay-skill",
-  "version": "1.0.0",
-  "description": "Unofficial Agent Skill for Razorpay payments in Next.js and Node.js: orders, Checkout, signature verification, webhooks, capture and refunds.",
+  "version": "1.1.0",
+  "description": "Unofficial Agent Skill for Razorpay payments in any backend: orders, Checkout, signature verification, webhooks, refunds, Subscriptions, Payment Links and the official MCP server.",
   "author": {
     "name": "AntoJebi7",
     "url": "https://github.com/AntoJebi7"
@@ -9,5 +9,5 @@
   "homepage": "https://github.com/AntoJebi7/razorpay-skill",
   "repository": "https://github.com/AntoJebi7/razorpay-skill",
   "license": "MIT",
-  "keywords": ["razorpay", "payments", "nextjs", "nodejs", "webhooks", "india", "upi", "agent-skills"]
+  "keywords": ["razorpay", "payments", "nextjs", "nodejs", "python", "php", "java", "golang", "ruby", "dotnet", "webhooks", "subscriptions", "india", "upi", "agent-skills"]
 }

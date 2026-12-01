@@ -78,7 +78,7 @@ The entity objects hold the full payment, order or refund. Read ids from there.
 |---|---|
 | `order.paid` | Mark the order paid and fulfil (recommended main trigger) |
 | `payment.captured` | Same, when you do not subscribe to `order.paid`; read `payload.payment.entity.order_id` |
-| `payment.authorized` | Know a payment is waiting for capture (manual capture only) |
+| `payment.authorized` | Know a payment is waiting for capture, including late authorisations |
 | `payment.failed` | Record the failure for support; the customer may retry |
 | `refund.processed` | Mark the refund complete |
 | `refund.failed` | Alert someone; the customer was not refunded |

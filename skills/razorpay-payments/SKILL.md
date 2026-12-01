@@ -1,11 +1,11 @@
 ---
 name: razorpay-payments
-description: Integrates Razorpay payments into Next.js and Node.js apps with server-side orders, Standard Checkout, payment signature verification, webhooks, capture settings and refunds. Use when the user mentions Razorpay, rzp_test or rzp_live keys, razorpay_signature or X-Razorpay-Signature. Use it when a web app needs to accept INR, UPI or card payments in India. Use it to review or debug a Razorpay integration, for example a webhook that fails signature checks or payments that are refunded on their own.
+description: Integrates Razorpay payments into any web backend (Next.js, Node.js, Express, Python, PHP, Laravel, Java, Go, Ruby or .NET) with server-side orders, Standard Checkout, signature verification, webhooks, capture, refunds, Subscriptions and Payment Links. Use when the user mentions Razorpay, rzp_test or rzp_live keys, razorpay_signature or X-Razorpay-Signature. Use it when a web app needs to accept INR, UPI or card payments in India. Use it to review or debug a Razorpay integration, for example a webhook that fails signature checks, payments that are refunded on their own or paid orders that stay unpaid. Also use it to set up the official Razorpay MCP server safely.
 license: MIT
-compatibility: Written for Node.js 18+ and Next.js App Router. Uses the official razorpay npm package (tested with 2.9.8). The payment flow and checks apply to any backend.
+compatibility: Works with any backend language. Code samples cover Node.js 18+ (Next.js App Router and Express), Python, PHP, Java, Go, Ruby and .NET with Razorpay's official SDKs (Node package tested with 2.9.8).
 metadata:
   author: AntoJebi7
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Razorpay payments
@@ -19,18 +19,23 @@ Unofficial guide, not affiliated with Razorpay. When something here disagrees wi
 3. **Server verifies the signature** sent back by Checkout before showing success.
 4. **Webhook confirms the payment** (`order.paid` or `payment.captured`). Fulfil the order on whichever of steps 3 or 4 arrives first. Make fulfilment idempotent, so the second one does nothing.
 
-Payments made without an `order_id` cannot be captured and are refunded automatically. Always create an order first.
+Payments made without an `order_id` cannot be captured and are refunded automatically. Always create an order first. Subscriptions and Payment Links follow the same shape with their own ids.
 
 ## Before writing code
 
-Check what exists, then read only the reference you need:
+Find the stack in use (package.json, requirements.txt, composer.json, pom.xml, go.mod, Gemfile, .csproj), check what already exists, then read only the reference you need:
 
 | Task | Read |
 |---|---|
-| Full Next.js App Router setup (files to create) | [references/nextjs-app-router.md](references/nextjs-app-router.md) |
+| Next.js App Router setup (files to create) | [references/nextjs-app-router.md](references/nextjs-app-router.md) |
+| Express, Python, PHP, Java, Go, Ruby or .NET | [references/stacks.md](references/stacks.md) |
 | Orders, Checkout options, payment states | [references/orders-and-checkout.md](references/orders-and-checkout.md) |
 | Signature checks and webhooks | [references/verification-and-webhooks.md](references/verification-and-webhooks.md) |
 | Capture settings and refunds | [references/capture-and-refunds.md](references/capture-and-refunds.md) |
+| Recurring billing | [references/subscriptions.md](references/subscriptions.md) |
+| Invoices or payment requests without a checkout page | [references/payment-links.md](references/payment-links.md) |
+| API errors, retries, late payments, missed webhooks, disputes | [references/errors-and-recovery.md](references/errors-and-recovery.md) |
+| Connecting the official Razorpay MCP server | [references/mcp-server.md](references/mcp-server.md) |
 | Test mode, local webhooks, go-live checklist | [references/testing-and-go-live.md](references/testing-and-go-live.md) |
 | Reviewing an existing integration | The review checklist below |
 
@@ -40,25 +45,27 @@ Check what exists, then read only the reference you need:
 RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx        # public, also exposed to the browser
 RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx   # server only
 RAZORPAY_WEBHOOK_SECRET=xxxxxxxxxxxxxxxx       # server only, set when creating the webhook
-NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx
+NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_xxxxxxxxxxxxxx  # Next.js only
 ```
 
 - `rzp_test_` keys are test mode and `rzp_live_` keys take real money. Use one mode end to end: create the order and open Checkout with keys from the same mode.
 - The webhook secret is a separate value you choose in the Dashboard. It is not the key secret.
-- Never commit real keys. Add them to `.env.local` and the hosting provider's env settings.
+- Never commit real keys. Keep them in env files that git ignores and in the hosting provider's env settings.
 
 ## Rules
 
-1. **Amounts in paise, as integers.** Convert with `Math.round(rupees * 100)` once, on the server. Never multiply twice.
+1. **Amounts in paise, as integers.** Convert rupees to paise once, on the server, rounding to an integer. Never multiply twice.
 2. **Set the price on the server.** Look up the price from the product or plan id the client sends. Ignore any amount the client sends.
 3. **Verify the Checkout signature on the server**: HMAC SHA256 of `order_id + "|" + razorpay_payment_id` with `key_secret`. Use the `order_id` you stored, not the one the browser sends back. A failed check means reject: do not fulfil and do not retry.
-4. **Verify webhooks against the raw body.** Read the body as text (`await req.text()` in Next.js) and HMAC it with the webhook secret. Never verify `JSON.stringify(parsedBody)`: re-serialising changes the bytes and the check fails.
-5. **Compare signatures in constant time** with `crypto.timingSafeEqual` after checking lengths match. The SDK helpers use plain `===`.
-6. **Webhooks arrive at least once and out of order.** Deduplicate on the `x-razorpay-event-id` header and make every handler safe to run twice.
+4. **Verify webhooks against the raw body.** Read the body as raw text before any JSON parsing and HMAC it with the webhook secret. Never verify re-serialised JSON: it changes the bytes and the check fails. [references/stacks.md](references/stacks.md) shows how to get the raw body in each framework.
+5. **Compare signatures in constant time** (for example `crypto.timingSafeEqual` after checking lengths). The Node and .NET SDK helpers use plain equality.
+6. **Webhooks arrive at least once and out of order.** Deduplicate on the `x-razorpay-event-id` header and make every handler safe to run twice. A late event must never undo a paid order.
 7. **Return 2xx fast.** Any non-2xx response counts as a failure. Razorpay retries with backoff for 24 hours, then disables the webhook. Do slow work after recording the event.
 8. **Capture every payment.** Authorized payments that are never captured are refunded automatically (default timeout 3 days). Turn on auto-capture in the Dashboard or capture through the API.
-9. **Keep the secret server side.** Only `key_id` and `order_id` go to the browser. Server code that uses `key_secret` must never be imported into a client component.
+9. **Keep the secret server side.** Only `key_id` and `order_id` go to the browser. Code that uses `key_secret` must never ship in a client bundle.
 10. **Store every id.** Save `order_id`, `payment_id`, status and amount in your database so you can reconcile, refund and answer support questions.
+11. **Confirm before moving money.** Before running anything that captures, refunds, cancels a subscription, accepts or contests a dispute or sends a payment request on a real account (through code, a script or the MCP server), show the user the action, the mode, the ids and the amount in rupees, then wait for an explicit yes.
+12. **Investigate before retrying.** After a timeout or a 5xx, fetch the order, payment or refund first and act only on what is missing. A `payment.failed` is not always final: banks can authorize a payment up to 3 days later.
 
 ## Review checklist (existing integrations)
 
@@ -70,12 +77,13 @@ Flag each item that fails, with file and line:
 - [ ] Checkout signature verified on the server, using the stored `order_id`
 - [ ] Webhook verified against the raw body with the webhook secret, in constant time
 - [ ] Webhook handler deduplicates on `x-razorpay-event-id` and is idempotent
-- [ ] Fulfilment runs once, whether the verify call or the webhook arrives first
+- [ ] Fulfilment runs once, whether the verify call, the webhook or a reconciliation job gets there first
 - [ ] Webhook returns 2xx quickly and does not depend on event order
 - [ ] Capture is automatic or the code captures within the timeout
 - [ ] Test and live keys come from env vars, not code
-- [ ] Payment failures (`payment.failed` in Checkout) are shown to the user with a retry option
+- [ ] Payment failures are shown to the user with a retry option; a failed payment does not close the order for good
+- [ ] Refund and capture actions cannot run twice from a double click or a retry
 
 ## Out of scope
 
-Subscriptions, Payment Links, Route, Smart Collect and mobile SDKs are not covered here. For those, follow https://razorpay.com/docs directly. The signature and webhook rules above still apply.
+Route, Smart Collect, RazorpayX payouts, QR codes, settlements and mobile SDKs are not covered yet. For those, follow https://razorpay.com/docs directly. The signature and webhook rules above still apply.

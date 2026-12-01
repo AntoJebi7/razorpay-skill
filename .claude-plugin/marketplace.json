@@ -9,7 +9,7 @@
     {
       "name": "razorpay-skill",
       "source": "./",
-      "description": "Razorpay payments in Next.js and Node.js: orders, Checkout, signature verification, webhooks, capture and refunds."
+      "description": "Razorpay payments in any backend: orders, Checkout, signature verification, webhooks, refunds, Subscriptions and Payment Links."
     }
   ]
 }
