@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-labelledby="t d">
+  <title id="t">How a Razorpay payment flows</title>
+  <desc id="d">Step 1, the server creates an order with a price from the database in paise. Step 2, the browser opens Checkout with only key_id and order_id. Step 3, the server verifies the signature. Step 4, the webhook confirms the payment and the order is fulfilled once.</desc>
+  <defs>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0F2A5C" flood-opacity="0.10"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#7FA3D6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <clipPath id="frame"><rect width="1280" height="300" rx="24"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)"><rect width="1280" height="300" fill="#F7FAFE"/></g>
+  <rect x="0.75" y="0.75" width="1278.5" height="298.5" rx="23.5" fill="none" stroke="#DCE3EE" stroke-width="1.5"/>
+
+  <g font-family="'Segoe UI', ui-sans-serif, system-ui, -apple-system, Roboto, Arial, sans-serif">
+    <!-- arrows -->
+    <line x1="316" y1="150" x2="344" y2="150" stroke="#7FA3D6" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="628" y1="150" x2="656" y2="150" stroke="#7FA3D6" stroke-width="2" marker-end="url(#arrow)"/>
+    <line x1="940" y1="150" x2="968" y2="150" stroke="#7FA3D6" stroke-width="2" marker-end="url(#arrow)"/>
+
+    <!-- Step 1 -->
+    <g transform="translate(36 40)">
+      <rect width="274" height="220" rx="18" fill="#FFFFFF" stroke="#DCE3EE" filter="url(#sh)"/>
+      <circle cx="40" cy="42" r="18" fill="#1D6FE8"/>
+      <text x="40" y="48.5" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">1</text>
+      <text x="70" y="38" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#0B3B8C">SERVER</text>
+      <text x="70" y="57" font-size="17" font-weight="700" fill="#0B1220">Create order</text>
+      <text x="22" y="98" font-size="14.5" font-weight="500" fill="#1E293B">Price comes from your</text>
+      <text x="22" y="120" font-size="14.5" font-weight="500" fill="#1E293B">database, in paise.</text>
+      <rect x="22" y="160" width="230" height="36" rx="9" fill="#F1F5F9"/>
+      <text x="137" y="183" text-anchor="middle" font-family="ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace" font-size="13.5" font-weight="600" fill="#0F172A">orders.create()</text>
+    </g>
+
+    <!-- Step 2 -->
+    <g transform="translate(348 40)">
+      <rect width="274" height="220" rx="18" fill="#FFFFFF" stroke="#DCE3EE" filter="url(#sh)"/>
+      <circle cx="40" cy="42" r="18" fill="#1D6FE8"/>
+      <text x="40" y="48.5" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">2</text>
+      <text x="70" y="38" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#0B3B8C">BROWSER</text>
+      <text x="70" y="57" font-size="17" font-weight="700" fill="#0B1220">Open Checkout</text>
+      <text x="22" y="98" font-size="14.5" font-weight="500" fill="#1E293B">Only key_id and order_id</text>
+      <text x="22" y="120" font-size="14.5" font-weight="500" fill="#1E293B">reach the browser.</text>
+      <rect x="22" y="160" width="230" height="36" rx="9" fill="#F1F5F9"/>
+      <text x="137" y="183" text-anchor="middle" font-family="ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace" font-size="13.5" font-weight="600" fill="#0F172A">rzp.open()</text>
+    </g>
+
+    <!-- Step 3 -->
+    <g transform="translate(660 40)">
+      <rect width="274" height="220" rx="18" fill="#FFFFFF" stroke="#DCE3EE" filter="url(#sh)"/>
+      <circle cx="40" cy="42" r="18" fill="#1D6FE8"/>
+      <text x="40" y="48.5" text-anchor="middle" font-size="17" font-weight="800" fill="#FFFFFF">3</text>
+      <text x="70" y="38" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#0B3B8C">SERVER</text>
+      <text x="70" y="57" font-size="17" font-weight="700" fill="#0B1220">Verify signature</text>
+      <text x="22" y="98" font-size="14.5" font-weight="500" fill="#1E293B">HMAC SHA256 checked in</text>
+      <text x="22" y="120" font-size="14.5" font-weight="500" fill="#1E293B">constant time.</text>
+      <rect x="22" y="160" width="230" height="36" rx="9" fill="#F1F5F9"/>
+      <text x="137" y="183" text-anchor="middle" font-family="ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace" font-size="13.5" font-weight="600" fill="#0F172A">order_id|payment_id</text>
+    </g>
+
+    <!-- Step 4 -->
+    <g transform="translate(972 40)">
+      <rect width="274" height="220" rx="18" fill="#FFFFFF" stroke="#B7EBC9" filter="url(#sh)"/>
+      <circle cx="40" cy="42" r="18" fill="#16A34A"/>
+      <path d="M32.5 42.4l5 5 9.5-10" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="70" y="38" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#14532D">WEBHOOK</text>
+      <text x="70" y="57" font-size="17" font-weight="700" fill="#0B1220">Confirm and fulfil</text>
+      <text x="22" y="98" font-size="14.5" font-weight="500" fill="#1E293B">Raw body verified. Each</text>
+      <text x="22" y="120" font-size="14.5" font-weight="500" fill="#1E293B">order is fulfilled once.</text>
+      <rect x="22" y="160" width="230" height="36" rx="9" fill="#ECFDF3"/>
+      <text x="137" y="183" text-anchor="middle" font-family="ui-monospace, 'Cascadia Code', Consolas, Menlo, monospace" font-size="13.5" font-weight="600" fill="#14532D">order.paid  200 OK</text>
+    </g>
+  </g>
+</svg>
